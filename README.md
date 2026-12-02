@@ -1,4 +1,6 @@
-# Your project's name
+Brew Cast
+
+A prep planner for Babson Bean Café: type tomorrow's weather, see what sold on days like it.
 
 ## The Plan
 
@@ -12,8 +14,3 @@ Which tables the answer comes from :  The answer joins daily_weather to orders o
 
 What the AI step does :  A model reads the manager's sentence and pulls out three values: a temperature range, a weather type (dry, rain or snow) and a weekday. Those values go into the SQL query as ? parameters. The product needs this step because managers read forecasts as words, such as "cold and snowy," not as numbers to set in filters.
 
-## How to use it
-
-1. Open this folder in a terminal.
-2. `uv sync`
-3. `uv run marimo run <your-notebook>.py`, with the path to your notebook in place of `<your-notebook>.py`, angle brackets included.
