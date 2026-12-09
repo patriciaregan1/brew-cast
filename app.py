@@ -8,7 +8,7 @@ app = marimo.App(width="medium")
 def _():
     import marimo as mo
 
-    return
+    return (mo,)
 
 
 @app.cell
@@ -19,6 +19,14 @@ def _():
         return datetime.now().strftime('%Y-%m-%dn%H: %M:%S') 
 
     get_current_timestamp()
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    brew - cast : A prep planner for Babson Bean Café: type tomorrow's weather, see what sold on days like it.
+    """)
     return
 
 
