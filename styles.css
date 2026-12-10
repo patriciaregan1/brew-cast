@@ -1,0 +1,29 @@
+/* light brown and light pink theme */
+
+:root {
+  --background: #fdf0f3;
+  --accent: #f3d9c4;
+  --accent-foreground: #6b4226;
+  --border: #e3b9a0;
+}
+
+body {
+  background-color: #fdf0f3;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: #6b4226;
+  font-weight: 700;
+}
+
+.paragraph {
+  color: #5a3825;
+}
+
+a {
+  color: #a9746e;
+}
+
+mark {
+  background-color: #f3d9c4;
+}
