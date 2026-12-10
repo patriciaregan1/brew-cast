@@ -46,59 +46,220 @@ def _(mo):
     snow, from `precipitation_mm` and `snowfall_cm`). It joins to `orders` on the
     date, then to `order_lines` and `products`, to compare each item's average
     units per day on those days against its average on every day.
-
-    The temperature range, weekday and weather type below are placeholders; the
-    AI step will fill them in from the manager's sentence.
     """)
     return
 
 
 @app.cell
 def _(ask):
-    _sql = """
-        WITH matching_days AS (
-            SELECT date
-            FROM daily_weather
-            WHERE high_temp_f BETWEEN ? AND ?
-              AND dayofweek(date) = ?
-              AND (
-                    (? = 'dry' AND precipitation_mm = 0 AND snowfall_cm = 0)
-                 OR (? = 'rain' AND precipitation_mm > 0 AND snowfall_cm = 0)
-                 OR (? = 'snow' AND snowfall_cm > 0)
-              )
-        ),
-        matching_sales AS (
-            SELECT p.name,
-                   SUM(ol.quantity) AS units,
-                   COUNT(DISTINCT CAST(o.ordered_at AS DATE)) AS days
-            FROM matching_days m
-            JOIN orders o ON CAST(o.ordered_at AS DATE) = m.date
-            JOIN order_lines ol ON ol.order_id = o.order_id
-            JOIN products p ON p.product_id = ol.product_id
-            GROUP BY p.name
-        ),
-        all_sales AS (
-            SELECT p.name,
-                   SUM(ol.quantity) AS units,
-                   COUNT(DISTINCT CAST(o.ordered_at AS DATE)) AS days
-            FROM orders o
-            JOIN order_lines ol ON ol.order_id = o.order_id
-            JOIN products p ON p.product_id = ol.product_id
-            GROUP BY p.name
-        )
-        SELECT a.name,
-               round(m.units * 1.0 / NULLIF(m.days, 0), 2) AS avg_units_matching_days,
-               round(a.units * 1.0 / NULLIF(a.days, 0), 2) AS avg_units_all_days,
-               COALESCE(m.days, 0) AS matching_days_count
-        FROM all_sales a
-        LEFT JOIN matching_sales m ON m.name = a.name
-        ORDER BY avg_units_matching_days DESC NULLS LAST
-    """
-    # placeholder values: high 20-45°F, Tuesday (dayofweek=2), snow
-    _params = [20, 45, 2, "snow", "snow", "snow"]
-    sales_by_weather = ask(_sql, params=_params)
+    # duckdb's dayofweek(): Sunday=0, Monday=1, ... Saturday=6
+    WEEKDAYS = {
+        "Sunday": 0, "Monday": 1, "Tuesday": 2, "Wednesday": 3,
+        "Thursday": 4, "Friday": 5, "Saturday": 6,
+    }
+
+    def sales_for_weather(low_temp, high_temp, weekday, weather):
+        sql = """
+            WITH matching_days AS (
+                SELECT date
+                FROM daily_weather
+                WHERE high_temp_f BETWEEN ? AND ?
+                  AND dayofweek(date) = ?
+                  AND (
+                        (? = 'dry' AND precipitation_mm = 0 AND snowfall_cm = 0)
+                     OR (? = 'rain' AND precipitation_mm > 0 AND snowfall_cm = 0)
+                     OR (? = 'snow' AND snowfall_cm > 0)
+                  )
+            ),
+            matching_sales AS (
+                SELECT p.name,
+                       SUM(ol.quantity) AS units,
+                       COUNT(DISTINCT CAST(o.ordered_at AS DATE)) AS days
+                FROM matching_days m
+                JOIN orders o ON CAST(o.ordered_at AS DATE) = m.date
+                JOIN order_lines ol ON ol.order_id = o.order_id
+                JOIN products p ON p.product_id = ol.product_id
+                GROUP BY p.name
+            ),
+            all_sales AS (
+                SELECT p.name,
+                       SUM(ol.quantity) AS units,
+                       COUNT(DISTINCT CAST(o.ordered_at AS DATE)) AS days
+                FROM orders o
+                JOIN order_lines ol ON ol.order_id = o.order_id
+                JOIN products p ON p.product_id = ol.product_id
+                GROUP BY p.name
+            )
+            SELECT a.name,
+                   round(m.units * 1.0 / NULLIF(m.days, 0), 2) AS avg_units_matching_days,
+                   round(a.units * 1.0 / NULLIF(a.days, 0), 2) AS avg_units_all_days,
+                   COALESCE(m.days, 0) AS matching_days_count
+            FROM all_sales a
+            LEFT JOIN matching_sales m ON m.name = a.name
+            ORDER BY avg_units_matching_days DESC NULLS LAST
+        """
+        weekday_num = WEEKDAYS[weekday]
+        return ask(sql, params=[low_temp, high_temp, weekday_num, weather, weather, weather])
+
+    return WEEKDAYS, sales_for_weather
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    `sales_by_weather` is `sales_for_weather` called with placeholder values: high
+    20-45°F, Tuesday, snow. The AI step below fills these in from the manager's
+    own sentence instead.
+    """)
+    return
+
+
+@app.cell
+def _(sales_for_weather):
+    sales_by_weather = sales_for_weather(20, 45, "Tuesday", "snow")
     sales_by_weather
-    return (sales_by_weather,)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## The AI step
+
+    The manager types a sentence about tomorrow, such as "Tuesday, high of 38,
+    snow in the afternoon." A model reads it and pulls out three values: the
+    weekday, the forecast high temperature, and the weather type (dry, rain or
+    snow). Those values go into `sales_for_weather` above as parameters, never
+    as text pasted into the SQL. The product needs this step because a manager
+    reads a forecast as a sentence, not as three fields to fill in.
+
+    **Set up once:** add a line to `.env` in the root folder,
+    `OPENROUTER_API_KEY=`, with the value from the Canvas page **🔑 OpenRouter
+    Class Key**. `.env` is not committed.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    import os
+
+    from dotenv import load_dotenv
+
+    _env_file = mo.notebook_dir() / ".env"
+    mo.stop(not _env_file.exists(), "Make .env in the root folder, as the cell above describes.")
+    load_dotenv(_env_file, override=True)
+    mo.stop(
+        not os.environ.get("OPENROUTER_API_KEY"),
+        "Add the OPENROUTER_API_KEY line to .env, as the cell above describes.",
+    )
+
+    import anthropic
+
+    MODEL = "deepseek/deepseek-v4.1-flash-1017"
+    client = anthropic.Anthropic(
+        api_key=os.environ["OPENROUTER_API_KEY"],
+        base_url="https://openrouter.ai/api",
+    )
+    return MODEL, client
+
+
+@app.cell
+def _(MODEL, client):
+    import json
+
+    INSTRUCTIONS = (
+        "Read a café shift manager's sentence about tomorrow's weather. Reply with "
+        'JSON only, with three keys: "weekday", one of Monday, Tuesday, Wednesday, '
+        "Thursday, Friday, Saturday, Sunday, or null if none is named; "
+        '"high_temp", the forecast high temperature in Fahrenheit as a number, or '
+        'null if none is given; "weather", one of "dry", "rain", or "snow", or '
+        "null if none is given."
+    )
+
+    def text_of(model_reply):
+        return "".join(block.text for block in model_reply.content if block.type == "text")
+
+    def read_json(text):
+        text = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
+        return json.loads(text)
+
+    def ask_for_values(sentence):
+        model_reply = client.messages.create(
+            model=MODEL,
+            max_tokens=200,
+            thinking={"type": "disabled"},
+            system=INSTRUCTIONS,
+            messages=[{"role": "user", "content": sentence}],
+        )
+        try:
+            values = read_json(text_of(model_reply))
+        except json.JSONDecodeError:
+            return {"not JSON": text_of(model_reply)}
+        if not isinstance(values, dict):
+            return {"not a JSON object": text_of(model_reply)}
+        return values
+
+    return (ask_for_values,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    `check_values` lists what is wrong with a reply; an empty list means it can be
+    used. A `None` is not a problem by itself: it means the manager's sentence left
+    that value out, and `prep_plan` below asks for it instead of guessing.
+    """)
+    return
+
+
+@app.cell
+def _(WEEKDAYS):
+    def check_values(values):
+        problems = []
+        weekday = values.get("weekday")
+        if weekday is not None and weekday not in WEEKDAYS:
+            problems.append(f"not a weekday: {weekday!r}")
+        high_temp = values.get("high_temp")
+        if high_temp is not None and (
+            not isinstance(high_temp, int | float) or isinstance(high_temp, bool)
+        ):
+            problems.append(f"the high temperature is not a number: {high_temp!r}")
+        weather = values.get("weather")
+        if weather is not None and weather not in ("dry", "rain", "snow"):
+            problems.append(f"not a weather type: {weather!r}")
+        return problems
+
+    return (check_values,)
+
+
+@app.cell
+def _(ask_for_values, check_values, sales_for_weather):
+    # the temperature window around the forecast high, in °F
+    TEMP_WINDOW = 10
+
+    def prep_plan(sentence):
+        values = ask_for_values(sentence)
+        problems = check_values(values)
+        if problems:
+            return "The AI step could not read that: " + "; ".join(problems)
+        if values.get("weekday") is None or values.get("high_temp") is None or values.get("weather") is None:
+            return "Tell me the weekday, the forecast high, and whether it's dry, rain or snow."
+        return sales_for_weather(
+            values["high_temp"] - TEMP_WINDOW,
+            values["high_temp"] + TEMP_WINDOW,
+            values["weekday"],
+            values["weather"],
+        )
+
+    return (prep_plan,)
+
+
+@app.cell
+def _(prep_plan):
+    SENTENCE = "Tuesday, high of 38, snow in the afternoon."
+    prep_plan(SENTENCE)
+    return
 
 
 if __name__ == "__main__":
