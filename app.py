@@ -120,7 +120,7 @@ def _(mo):
 def _(sales_for_weather):
     sales_by_weather = sales_for_weather(20, 45, "Tuesday", "snow")
     sales_by_weather
-    return
+    return (sales_by_weather,)
 
 
 @app.cell(hide_code=True)
@@ -349,6 +349,86 @@ def _(chart_for, mo, prep_plan, sentence_input):
             ]
         )
     plan_output
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## How I know these numbers are right
+
+    `sales_by_weather` above shows, for the placeholder weather (high 20-45°F,
+    Tuesday, snow), each item's average units per day on matching days. The cell
+    below recomputes one of those numbers, Cookie's average units per day on
+    matching days, with plain Python loops over the raw tables instead of SQL,
+    and checks it against the SQL result.
+    """)
+    return
+
+
+@app.cell
+def _(ask, sales_by_weather):
+    weather_rows = ask("SELECT date, high_temp_f, precipitation_mm, snowfall_cm FROM daily_weather")
+    order_rows = ask("SELECT order_id, CAST(ordered_at AS DATE) AS order_date FROM orders")
+    order_line_rows = ask("SELECT order_id, product_id, quantity FROM order_lines")
+    product_rows = ask("SELECT product_id, name FROM products")
+
+    # same placeholder weather as sales_by_weather above: high 20-45°F, Tuesday, snow
+    low_temp = 20
+    high_temp = 45
+    weekday_num = 2  # Tuesday, to match duckdb's dayofweek()
+    weather_type = "snow"
+
+    matching_dates = set()
+    for weather_row in weather_rows.iter_rows(named=True):
+        day = weather_row["date"]
+        in_range = low_temp <= weather_row["high_temp_f"] <= high_temp
+        right_weekday = day.isoweekday() % 7 == weekday_num
+        is_dry = weather_row["precipitation_mm"] == 0 and weather_row["snowfall_cm"] == 0
+        is_rain = weather_row["precipitation_mm"] > 0 and weather_row["snowfall_cm"] == 0
+        is_snow = weather_row["snowfall_cm"] > 0
+        right_weather = (
+            (weather_type == "dry" and is_dry)
+            or (weather_type == "rain" and is_rain)
+            or (weather_type == "snow" and is_snow)
+        )
+        if in_range and right_weekday and right_weather:
+            matching_dates.add(day)
+
+    order_date_by_id = {}
+    for order_row in order_rows.iter_rows(named=True):
+        if order_row["order_date"] in matching_dates:
+            order_date_by_id[order_row["order_id"]] = order_row["order_date"]
+
+    product_name_by_id = {}
+    for product_row in product_rows.iter_rows(named=True):
+        product_name_by_id[product_row["product_id"]] = product_row["name"]
+
+    units_by_product = {}
+    dates_by_product = {}
+    for line_row in order_line_rows.iter_rows(named=True):
+        order_id = line_row["order_id"]
+        if order_id in order_date_by_id:
+            name = product_name_by_id[line_row["product_id"]]
+            units_by_product[name] = units_by_product.get(name, 0) + line_row["quantity"]
+            if name not in dates_by_product:
+                dates_by_product[name] = set()
+            dates_by_product[name].add(order_date_by_id[order_id])
+
+    TARGET_PRODUCT = "Cookie"
+    recomputed_avg = round(
+        units_by_product[TARGET_PRODUCT] / len(dates_by_product[TARGET_PRODUCT]), 2
+    )
+    sql_avg = sales_by_weather.filter(
+        sales_by_weather["name"] == TARGET_PRODUCT
+    )["avg_units_matching_days"][0]
+
+    {
+        "product": TARGET_PRODUCT,
+        "recomputed in Python": recomputed_avg,
+        "from the SQL query": sql_avg,
+        "they agree": recomputed_avg == sql_avg,
+    }
     return
 
 
