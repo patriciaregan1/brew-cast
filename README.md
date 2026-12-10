@@ -20,9 +20,9 @@ What the AI step does :  A model reads the manager's sentence and pulls out thre
 
 ## How to Use It
 
-**TODO once deployed on Render:** replace this with the product's link.
+[brew-cast.onrender.com](https://brew-cast.onrender.com/)
 
-Until then, run it from the root folder of this repository:
+To run it yourself instead, from the root folder of this repository:
 
 ```
 uv sync
@@ -50,7 +50,7 @@ Walkthrough video: **TODO, add the link once recorded.**
 
 ## The Verification Question
 
-**TODO.** Pick one piece of AI output you did not accept as-is: what it gave you, what you changed, and how you knew. Point to the commit or the cell. If the agent got it right the first time, say what you did to check that.
+The agent's first version of the cell that reads `OPENROUTER_API_KEY` (in [app.py](app.py#L140)) stopped the whole product with an error unless a `.env` file existed in the root folder. That works on my computer, but Render doesn't use a `.env` file — it gives the key to the app as a server environment variable instead. I only found this because I opened the deployed link and it failed with "An internal error occurred" instead of showing the product. The fix, in commit `61095ca`, only loads `.env` if the file happens to exist, then checks for the key itself, from whichever place it came from. I knew it was fixed because I ran the product locally in deployed mode (`marimo run`) and opened the live Render link again and both showed the chart and table instead of the error.
 
 ## Going Further
 
