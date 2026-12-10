@@ -14,3 +14,7 @@ Which tables the answer comes from :  The answer joins daily_weather to orders o
 
 What the AI step does :  A model reads the manager's sentence and pulls out three values: a temperature range, a weather type (dry, rain or snow) and a weekday. Those values go into the SQL query as ? parameters. The product needs this step because managers read forecasts as words, such as "cold and snowy," not as numbers to set in filters.
 
+## Data Sources
+
+- `daily_weather`: [Open-Meteo Historical Weather API](https://archive-api.open-meteo.com/v1/archive), downloaded 12/10/2026, for Babson Park, Wellesley, MA (42.2985, -71.2650), 2025-11-08 to 2026-11-08.
+

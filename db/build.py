@@ -21,6 +21,7 @@ orders_rows = pl.read_csv(DATA_DIR / "orders.csv", null_values=[""])
 order_lines_rows = pl.read_csv(DATA_DIR / "order_lines.csv")
 line_options_rows = pl.read_csv(DATA_DIR / "line_options.csv")
 payments_rows = pl.read_csv(DATA_DIR / "payments.csv")
+daily_weather_rows = pl.read_csv(DATA_DIR / "daily_weather.csv", try_parse_dates=True)
 
 with duckdb.connect(DB_FILE) as con:
     con.execute("""
@@ -85,6 +86,14 @@ with duckdb.connect(DB_FILE) as con:
             amount DECIMAL(10,2) NOT NULL CHECK (amount > 0)
         )
     """)
+    con.execute("""
+        CREATE TABLE daily_weather (
+            date DATE PRIMARY KEY,
+            high_temp_f DECIMAL(5,1) NOT NULL,
+            precipitation_mm DECIMAL(6,1) NOT NULL CHECK (precipitation_mm >= 0),
+            snowfall_cm DECIMAL(6,1) NOT NULL CHECK (snowfall_cm >= 0)
+        )
+    """)
 
     # members and products load first: orders and order_lines reference them
     con.execute("INSERT INTO members SELECT * FROM members_rows")
@@ -94,5 +103,6 @@ with duckdb.connect(DB_FILE) as con:
     con.execute("INSERT INTO order_lines SELECT * FROM order_lines_rows")
     con.execute("INSERT INTO line_options SELECT * FROM line_options_rows")
     con.execute("INSERT INTO payments SELECT * FROM payments_rows")
+    con.execute("INSERT INTO daily_weather SELECT * FROM daily_weather_rows")
 
 print(f"built {DB_FILE.name}")
