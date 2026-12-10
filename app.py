@@ -338,7 +338,14 @@ def _(alt, chart_data):
             .encode(
                 x=alt.X("name:N", sort="-y", title="Menu item"),
                 y=alt.Y("avg_units:Q", title="Average units per day"),
-                color=alt.Color("which_days:N", title=""),
+                color=alt.Color(
+                    "which_days:N",
+                    title="",
+                    scale=alt.Scale(
+                        domain=["similar weather days", "all days"],
+                        range=["#87a878", "#800020"],
+                    ),
+                ),
                 xOffset="which_days:N",
             )
             .properties(title="Average units sold per day")
