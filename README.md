@@ -40,13 +40,13 @@ Walkthrough video: **TODO, add the link once recorded.**
 
 ## How I Know These Numbers Are Right
 
-[app.py](app.py#L342) recomputes one number from `sales_by_weather`, Cookie's average units per day on matching-weather days, with plain Python loops over the raw tables (`daily_weather`, `orders`, `order_lines`, `products`) instead of SQL. The cell at [app.py](app.py#L355) compares both numbers; they agree at 3.5. This check only displays while editing the notebook (it is not part of the deployed product).
+[app.py](app.py#L408) recomputes one number from `sales_by_weather`, Cookie's average units per day on matching-weather days, with plain Python loops over the raw tables (`daily_weather`, `orders`, `order_lines`, `products`) instead of SQL. The cell at [app.py](app.py#L421) compares both numbers; they agree at 3.5. This check only displays while editing the notebook (it is not part of the deployed product).
 
 ## My SQL Join and My AI Step
 
 **The join**, in `sales_for_weather` at [app.py](app.py#L65): `matching_days` filters `daily_weather` by temperature range, weekday and weather type, then joins to `orders` on the date (`CAST(orders.ordered_at AS DATE) = daily_weather.date`), then to `order_lines` and `products`, to compare each item's average units per day on matching days against its average on every day. It needs this join because the weather lives in its own table, keyed by date, while sales live under `orders`.
 
-**The AI step**, `ask_for_values` at [app.py](app.py#L181), `check_values` at [app.py](app.py#L213), and `prep_plan` at [app.py](app.py#L236): a model (DeepSeek, through OpenRouter) reads the manager's sentence and replies with JSON holding a weekday, a high temperature and a weather type. `check_values` rejects a reply with the wrong type or an unrecognized value; a missing value is not an error, it means `prep_plan` asks the manager to say more. The values then go into `sales_for_weather` as `?` parameters, never pasted into the SQL text, so the product needs this step to turn a sentence like "Tuesday, high of 38, snow in the afternoon" into the three numbers/words the query needs.
+**The AI step**, `ask_for_values` at [app.py](app.py#L209), `check_values` at [app.py](app.py#L241), and `prep_plan` at [app.py](app.py#L264): a model (DeepSeek, through OpenRouter) reads the manager's sentence and replies with JSON holding a weekday, a high temperature and a weather type. `check_values` rejects a reply with the wrong type or an unrecognized value; a missing value is not an error, it means `prep_plan` asks the manager to say more. The values then go into `sales_for_weather` as `?` parameters, never pasted into the SQL text, so the product needs this step to turn a sentence like "Tuesday, high of 38, snow in the afternoon" into the three numbers/words the query needs.
 
 ## The Verification Question
 
@@ -54,5 +54,5 @@ The agent's first version of the cell that reads `OPENROUTER_API_KEY` (in [app.p
 
 ## Going Further
 
-**TODO.** Pick a direction and describe what you tried, even if it doesn't work. Ideas from the assignment: let the user click a bar in the chart to see the rows behind it, add a second page for a second kind of user, or keep `daily_weather` up to date with a script that refreshes it.
+The manager can now click a bar in the chart to see the individual orders behind that average, not just the number. [app.py](app.py#L108) adds `sales_detail_for_weather`, which reuses the same `matching_days` filter as `sales_for_weather` but returns one row per order (date, order ID, quantity) for a single item instead of an average across all items. The chart is wrapped in `mo.ui.altair_chart` (a reactive chart element) so marimo re-runs the cell at [app.py](app.py#L380) whenever the manager clicks a bar; that cell reads `chart_widget.value` for the clicked item's name, calls `sales_detail_for_weather` with it, and shows the result as a table under the chart.
 

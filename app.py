@@ -105,7 +105,35 @@ def _(ask):
         weekday_num = WEEKDAYS[weekday]
         return ask(sql, params=[low_temp, high_temp, weekday_num, weather, weather, weather])
 
-    return WEEKDAYS, sales_for_weather
+    def sales_detail_for_weather(low_temp, high_temp, weekday, weather, product_name):
+        # the individual orders behind one row of sales_for_weather, for one item
+        sql = """
+            WITH matching_days AS (
+                SELECT date
+                FROM daily_weather
+                WHERE high_temp_f BETWEEN ? AND ?
+                  AND dayofweek(date) = ?
+                  AND (
+                        (? = 'dry' AND precipitation_mm = 0 AND snowfall_cm = 0)
+                     OR (? = 'rain' AND precipitation_mm > 0 AND snowfall_cm = 0)
+                     OR (? = 'snow' AND snowfall_cm > 0)
+                  )
+            )
+            SELECT m.date, o.order_id, ol.quantity
+            FROM matching_days m
+            JOIN orders o ON CAST(o.ordered_at AS DATE) = m.date
+            JOIN order_lines ol ON ol.order_id = o.order_id
+            JOIN products p ON p.product_id = ol.product_id
+            WHERE p.name = ?
+            ORDER BY m.date
+        """
+        weekday_num = WEEKDAYS[weekday]
+        return ask(
+            sql,
+            params=[low_temp, high_temp, weekday_num, weather, weather, weather, product_name],
+        )
+
+    return WEEKDAYS, sales_detail_for_weather, sales_for_weather
 
 
 @app.cell
@@ -240,12 +268,17 @@ def _(ask_for_values, check_values, sales_for_weather):
             return "The AI step could not read that: " + "; ".join(problems)
         if values.get("weekday") is None or values.get("high_temp") is None or values.get("weather") is None:
             return "Tell me the weekday, the forecast high, and whether it's dry, rain or snow."
-        return sales_for_weather(
-            values["high_temp"] - TEMP_WINDOW,
-            values["high_temp"] + TEMP_WINDOW,
-            values["weekday"],
-            values["weather"],
-        )
+        low_temp = values["high_temp"] - TEMP_WINDOW
+        high_temp = values["high_temp"] + TEMP_WINDOW
+        weekday = values["weekday"]
+        weather = values["weather"]
+        return {
+            "sales": sales_for_weather(low_temp, high_temp, weekday, weather),
+            "low_temp": low_temp,
+            "high_temp": high_temp,
+            "weekday": weekday,
+            "weather": weather,
+        }
 
     return (prep_plan,)
 
@@ -315,15 +348,22 @@ def _(alt, chart_data):
 
 
 @app.cell
-def _(chart_for, mo, prep_plan, sentence_input):
-    _result = prep_plan(sentence_input.value)
-    if isinstance(_result, str):
-        plan_output = mo.callout(_result, kind="warn")
+def _(mo, prep_plan, sentence_input):
+    plan_result = prep_plan(sentence_input.value)
+    return (plan_result,)
+
+
+@app.cell
+def _(chart_for, mo, plan_result):
+    if isinstance(plan_result, str):
+        chart_widget = None
+        plan_output = mo.callout(plan_result, kind="warn")
     else:
+        chart_widget = mo.ui.altair_chart(chart_for(plan_result["sales"]))
         plan_output = mo.vstack(
             [
-                chart_for(_result),
-                _result.head(10),
+                chart_widget,
+                plan_result["sales"].head(10),
                 mo.md(
                     "Weather: [Open-Meteo Historical Weather API]"
                     "(https://archive-api.open-meteo.com/v1/archive), "
@@ -332,6 +372,32 @@ def _(chart_for, mo, prep_plan, sentence_input):
             ]
         )
     plan_output
+    return (chart_widget,)
+
+
+@app.cell
+def _(chart_widget, mo, plan_result, sales_detail_for_weather):
+    # clicking a bar above shows the individual orders behind its average
+    mo.stop(chart_widget is None)
+    clicked = chart_widget.value
+    if len(clicked) == 0:
+        detail_output = mo.md("_Click a bar above to see the orders behind that average._")
+    else:
+        product_name = clicked["name"][0]
+        detail = sales_detail_for_weather(
+            plan_result["low_temp"],
+            plan_result["high_temp"],
+            plan_result["weekday"],
+            plan_result["weather"],
+            product_name,
+        )
+        detail_output = mo.vstack(
+            [
+                mo.md(f"**{product_name}**: orders on similar-weather {plan_result['weekday']}s"),
+                detail,
+            ]
+        )
+    detail_output
     return
 
 
