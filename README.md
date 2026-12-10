@@ -18,3 +18,41 @@ What the AI step does :  A model reads the manager's sentence and pulls out thre
 
 - `daily_weather`: [Open-Meteo Historical Weather API](https://archive-api.open-meteo.com/v1/archive), downloaded 12/10/2026, for Babson Park, Wellesley, MA (42.2985, -71.2650), 2025-11-08 to 2026-11-08.
 
+## How to Use It
+
+**TODO once deployed on Render:** replace this with the product's link.
+
+Until then, run it from the root folder of this repository:
+
+```
+uv sync
+uv run python db/build.py
+uv run marimo edit app.py
+```
+
+Type a sentence about tomorrow's weather, such as "Tuesday, high of 38, snow in the afternoon," into the text box. The product shows the menu items that sold best on past days with similar weather and the same weekday, as a bar chart and a table.
+
+Walkthrough video: **TODO, add the link once recorded.**
+
+## The Person Who Tried It
+
+**TODO.** Who they are, what they typed into the product, and what they asked. Fill this in after someone outside this course tries it.
+
+## How I Know These Numbers Are Right
+
+[app.py](app.py#L358) recomputes one number from `sales_by_weather`, Cookie's average units per day on matching-weather days, with plain Python loops over the raw tables (`daily_weather`, `orders`, `order_lines`, `products`) instead of SQL. The cell at [app.py](app.py#L371) prints both numbers side by side; they agree at 3.5.
+
+## My SQL Join and My AI Step
+
+**The join**, in `sales_for_weather` at [app.py](app.py#L63): `matching_days` filters `daily_weather` by temperature range, weekday and weather type, then joins to `orders` on the date (`CAST(orders.ordered_at AS DATE) = daily_weather.date`), then to `order_lines` and `products`, to compare each item's average units per day on matching days against its average on every day. It needs this join because the weather lives in its own table, keyed by date, while sales live under `orders`.
+
+**The AI step**, `ask_for_values` at [app.py](app.py#L189), `check_values` at [app.py](app.py#L220), and `prep_plan` at [app.py](app.py#L243): a model (DeepSeek, through OpenRouter) reads the manager's sentence and replies with JSON holding a weekday, a high temperature and a weather type. `check_values` rejects a reply with the wrong type or an unrecognized value; a missing value is not an error, it means `prep_plan` asks the manager to say more. The values then go into `sales_for_weather` as `?` parameters, never pasted into the SQL text, so the product needs this step to turn a sentence like "Tuesday, high of 38, snow in the afternoon" into the three numbers/words the query needs.
+
+## The Verification Question
+
+**TODO.** Pick one piece of AI output you did not accept as-is: what it gave you, what you changed, and how you knew. Point to the commit or the cell. If the agent got it right the first time, say what you did to check that.
+
+## Going Further
+
+**TODO.** Pick a direction and describe what you tried, even if it doesn't work. Ideas from the assignment: let the user click a bar in the chart to see the rows behind it, add a second page for a second kind of user, or keep `daily_weather` up to date with a script that refreshes it.
+
