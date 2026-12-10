@@ -17,7 +17,8 @@ def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    brew - cast : A prep planner for Babson Bean Café: type tomorrow's weather, see what sold on days like it.
+    # Brew Cast
+    A prep planner for Babson Bean Café: type tomorrow's weather, see what sold on days like it.
     """)
     return
 
@@ -40,6 +41,7 @@ def _(database, duckdb):
 
 @app.cell(hide_code=True)
 def _(mo):
+    # dev notes, not shown once deployed: see README for the join explanation
     mo.md(r"""
     ## The join
 
@@ -48,7 +50,7 @@ def _(mo):
     snow, from `precipitation_mm` and `snowfall_cm`). It joins to `orders` on the
     date, then to `order_lines` and `products`, to compare each item's average
     units per day on those days against its average on every day.
-    """)
+    """) if mo.app_meta().mode == "edit" else None
     return
 
 
@@ -106,25 +108,16 @@ def _(ask):
     return WEEKDAYS, sales_for_weather
 
 
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    `sales_by_weather` is `sales_for_weather` called with placeholder values: high
-    20-45°F, Tuesday, snow. The AI step below fills these in from the manager's
-    own sentence instead.
-    """)
-    return
-
-
 @app.cell
 def _(sales_for_weather):
+    # used only by the verification check below, not shown to the manager
     sales_by_weather = sales_for_weather(20, 45, "Tuesday", "snow")
-    sales_by_weather
     return (sales_by_weather,)
 
 
 @app.cell(hide_code=True)
 def _(mo):
+    # dev notes, not shown once deployed: see README for the AI step explanation
     mo.md(r"""
     ## The AI step
 
@@ -135,10 +128,9 @@ def _(mo):
     as text pasted into the SQL. The product needs this step because a manager
     reads a forecast as a sentence, not as three fields to fill in.
 
-    **Set up once:** add a line to `.env` in the root folder,
-    `OPENROUTER_API_KEY=`, with the value from the Canvas page **🔑 OpenRouter
-    Class Key**. `.env` is not committed.
-    """)
+    **Set up once:** add `OPENROUTER_API_KEY=` to `.env` in the root folder.
+    `.env` is not committed.
+    """) if mo.app_meta().mode == "edit" else None
     return
 
 
@@ -207,11 +199,12 @@ def _(MODEL, client):
 
 @app.cell(hide_code=True)
 def _(mo):
+    # dev notes, not shown once deployed: see README for the AI step explanation
     mo.md(r"""
     `check_values` lists what is wrong with a reply; an empty list means it can be
     used. A `None` is not a problem by itself: it means the manager's sentence left
     that value out, and `prep_plan` below asks for it instead of guessing.
-    """)
+    """) if mo.app_meta().mode == "edit" else None
     return
 
 
@@ -257,21 +250,11 @@ def _(ask_for_values, check_values, sales_for_weather):
     return (prep_plan,)
 
 
-@app.cell
-def _(prep_plan):
-    SENTENCE = "Tuesday, high of 38, snow in the afternoon."
-    prep_plan(SENTENCE)
-    return
-
-
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## The interface
-
-    Type a sentence about tomorrow's weather. The product shows the menu items
-    that sold best on past days with similar weather and the same weekday, with
-    the average units per day on those days next to the average on all days.
+    ### What's tomorrow's weather?
+    Type a sentence below to see what to prep.
     """)
     return
 
@@ -354,6 +337,7 @@ def _(chart_for, mo, prep_plan, sentence_input):
 
 @app.cell(hide_code=True)
 def _(mo):
+    # dev notes, not shown once deployed: see README for the verification check
     mo.md(r"""
     ## How I know these numbers are right
 
@@ -362,12 +346,12 @@ def _(mo):
     below recomputes one of those numbers, Cookie's average units per day on
     matching days, with plain Python loops over the raw tables instead of SQL,
     and checks it against the SQL result.
-    """)
+    """) if mo.app_meta().mode == "edit" else None
     return
 
 
 @app.cell
-def _(ask, sales_by_weather):
+def _(ask, mo, sales_by_weather):
     weather_rows = ask("SELECT date, high_temp_f, precipitation_mm, snowfall_cm FROM daily_weather")
     order_rows = ask("SELECT order_id, CAST(ordered_at AS DATE) AS order_date FROM orders")
     order_line_rows = ask("SELECT order_id, product_id, quantity FROM order_lines")
@@ -423,12 +407,13 @@ def _(ask, sales_by_weather):
         sales_by_weather["name"] == TARGET_PRODUCT
     )["avg_units_matching_days"][0]
 
+    # not shown once deployed: a check for grading, not something the manager needs
     {
         "product": TARGET_PRODUCT,
         "recomputed in Python": recomputed_avg,
         "from the SQL query": sql_avg,
         "they agree": recomputed_avg == sql_avg,
-    }
+    } if mo.app_meta().mode == "edit" else None
     return
 
 

@@ -40,13 +40,13 @@ Walkthrough video: **TODO, add the link once recorded.**
 
 ## How I Know These Numbers Are Right
 
-[app.py](app.py#L358) recomputes one number from `sales_by_weather`, Cookie's average units per day on matching-weather days, with plain Python loops over the raw tables (`daily_weather`, `orders`, `order_lines`, `products`) instead of SQL. The cell at [app.py](app.py#L371) prints both numbers side by side; they agree at 3.5.
+[app.py](app.py#L342) recomputes one number from `sales_by_weather`, Cookie's average units per day on matching-weather days, with plain Python loops over the raw tables (`daily_weather`, `orders`, `order_lines`, `products`) instead of SQL. The cell at [app.py](app.py#L355) compares both numbers; they agree at 3.5. This check only displays while editing the notebook (it is not part of the deployed product).
 
 ## My SQL Join and My AI Step
 
-**The join**, in `sales_for_weather` at [app.py](app.py#L63): `matching_days` filters `daily_weather` by temperature range, weekday and weather type, then joins to `orders` on the date (`CAST(orders.ordered_at AS DATE) = daily_weather.date`), then to `order_lines` and `products`, to compare each item's average units per day on matching days against its average on every day. It needs this join because the weather lives in its own table, keyed by date, while sales live under `orders`.
+**The join**, in `sales_for_weather` at [app.py](app.py#L65): `matching_days` filters `daily_weather` by temperature range, weekday and weather type, then joins to `orders` on the date (`CAST(orders.ordered_at AS DATE) = daily_weather.date`), then to `order_lines` and `products`, to compare each item's average units per day on matching days against its average on every day. It needs this join because the weather lives in its own table, keyed by date, while sales live under `orders`.
 
-**The AI step**, `ask_for_values` at [app.py](app.py#L189), `check_values` at [app.py](app.py#L220), and `prep_plan` at [app.py](app.py#L243): a model (DeepSeek, through OpenRouter) reads the manager's sentence and replies with JSON holding a weekday, a high temperature and a weather type. `check_values` rejects a reply with the wrong type or an unrecognized value; a missing value is not an error, it means `prep_plan` asks the manager to say more. The values then go into `sales_for_weather` as `?` parameters, never pasted into the SQL text, so the product needs this step to turn a sentence like "Tuesday, high of 38, snow in the afternoon" into the three numbers/words the query needs.
+**The AI step**, `ask_for_values` at [app.py](app.py#L181), `check_values` at [app.py](app.py#L213), and `prep_plan` at [app.py](app.py#L236): a model (DeepSeek, through OpenRouter) reads the manager's sentence and replies with JSON holding a weekday, a high temperature and a weather type. `check_values` rejects a reply with the wrong type or an unrecognized value; a missing value is not an error, it means `prep_plan` asks the manager to say more. The values then go into `sales_for_weather` as `?` parameters, never pasted into the SQL text, so the product needs this step to turn a sentence like "Tuesday, high of 38, snow in the afternoon" into the three numbers/words the query needs.
 
 ## The Verification Question
 
