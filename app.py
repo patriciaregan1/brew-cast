@@ -6,10 +6,12 @@ app = marimo.App(width="medium")
 
 @app.cell
 def _():
-    import marimo as mo
+    import altair as alt
     import duckdb
+    import marimo as mo
+    import polars as pl
 
-    return duckdb, mo
+    return alt, duckdb, mo, pl
 
 
 @app.cell(hide_code=True)
@@ -259,6 +261,94 @@ def _(ask_for_values, check_values, sales_for_weather):
 def _(prep_plan):
     SENTENCE = "Tuesday, high of 38, snow in the afternoon."
     prep_plan(SENTENCE)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## The interface
+
+    Type a sentence about tomorrow's weather. The product shows the menu items
+    that sold best on past days with similar weather and the same weekday, with
+    the average units per day on those days next to the average on all days.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    sentence_input = mo.ui.text(
+        value="Tuesday, high of 38, snow in the afternoon.",
+        label="Tomorrow's weather",
+        full_width=True,
+    )
+    sentence_input
+    return (sentence_input,)
+
+
+@app.cell
+def _(pl):
+    # the top items, reshaped to one row per item per average, for the chart
+    def chart_data(sales, top_n=8):
+        return (
+            sales.head(top_n)
+            .select(["name", "avg_units_matching_days", "avg_units_all_days"])
+            .unpivot(
+                index="name",
+                on=["avg_units_matching_days", "avg_units_all_days"],
+                variable_name="which_days",
+                value_name="avg_units",
+            )
+            .with_columns(
+                pl.col("which_days").replace(
+                    {
+                        "avg_units_matching_days": "similar weather days",
+                        "avg_units_all_days": "all days",
+                    }
+                )
+            )
+        )
+
+    return (chart_data,)
+
+
+@app.cell
+def _(alt, chart_data):
+    def chart_for(sales):
+        return (
+            alt.Chart(chart_data(sales))
+            .mark_bar()
+            .encode(
+                x=alt.X("name:N", sort="-y", title="Menu item"),
+                y=alt.Y("avg_units:Q", title="Average units per day"),
+                color=alt.Color("which_days:N", title=""),
+                xOffset="which_days:N",
+            )
+            .properties(title="Average units sold per day")
+        )
+
+    return (chart_for,)
+
+
+@app.cell
+def _(chart_for, mo, prep_plan, sentence_input):
+    _result = prep_plan(sentence_input.value)
+    if isinstance(_result, str):
+        plan_output = mo.callout(_result, kind="warn")
+    else:
+        plan_output = mo.vstack(
+            [
+                chart_for(_result),
+                _result.head(10),
+                mo.md(
+                    "Weather: [Open-Meteo Historical Weather API]"
+                    "(https://archive-api.open-meteo.com/v1/archive), "
+                    "for Babson Park, Wellesley, MA."
+                ),
+            ]
+        )
+    plan_output
     return
 
 
