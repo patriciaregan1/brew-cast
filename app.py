@@ -141,11 +141,11 @@ def _(mo):
     from dotenv import load_dotenv
 
     _env_file = mo.notebook_dir() / ".env"
-    mo.stop(not _env_file.exists(), "Make .env in the root folder, as the cell above describes.")
-    load_dotenv(_env_file, override=True)
+    if _env_file.exists():
+        load_dotenv(_env_file, override=True)
     mo.stop(
         not os.environ.get("OPENROUTER_API_KEY"),
-        "Add the OPENROUTER_API_KEY line to .env, as the cell above describes.",
+        "Set OPENROUTER_API_KEY: in .env locally, or in the service's environment variables on Render.",
     )
 
     import anthropic
