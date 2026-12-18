@@ -36,7 +36,7 @@ Walkthrough video: **TODO, add the link once recorded.**
 
 ## The Person Who Tried It
 
-**TODO.** Who they are, what they typed into the product, and what they asked. Fill this in after someone outside this course tries it.
+My cousin, a barista manager at a Starbucks, tried the product. She typed "Sunday, high of 75, sunny" into the text box, the way she'd read a real forecast. She asked for a way to turn the result into action on the spot: a recommendation for social media or mobile ordering, such as promoting Cold Brew on Instagram stories or the mobile ordering app when it's the top matching item for a warm, sunny day. That's not built yet — it's a planned next step, not part of the product today.
 
 ## How I Know These Numbers Are Right
 
