@@ -56,3 +56,7 @@ The agent's first version of the cell that reads `OPENROUTER_API_KEY` (in [app.p
 
 The manager can now click a bar in the chart to see the individual orders behind that average, not just the number. [app.py](app.py#L108) adds `sales_detail_for_weather`, which reuses the same `matching_days` filter as `sales_for_weather` but returns one row per order (date, order ID, quantity) for a single item instead of an average across all items. The chart is wrapped in `mo.ui.altair_chart` (a reactive chart element) so marimo re-runs the cell at [app.py](app.py#L380) whenever the manager clicks a bar; that cell reads `chart_widget.value` for the clicked item's name, calls `sales_detail_for_weather` with it, and shows the result as a table under the chart.
 
+## Walk Through Video 
+
+Webex meeting recording: Patricia Regan's Personal Room-20261218 0223-2
+Recording link: https://babson.webex.com/babson/ldr.php?RCID=17d22c7d8f14a253c7ba4217836df240
